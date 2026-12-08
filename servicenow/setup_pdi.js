@@ -15,7 +15,8 @@ function ensureColumn(table, element, label, maxLength) {
     gr.addQuery('element', element);
     gr.setLimit(1);
     gr.query();
-    if (!gr.next()) {
+    var isNew = !gr.next();
+    if (isNew) {
         gr.newRecord();
     }
     gr.setValue('name', table);
@@ -24,7 +25,7 @@ function ensureColumn(table, element, label, maxLength) {
     gr.setValue('column_type', 'string');
     gr.setValue('max_length', maxLength);
     gr.setValue('active', true);
-    var id = gr.insert();
+    var id = isNew ? gr.insert() : gr.update();
     gs.info('Column ' + element + ' -> ' + id);
 }
 
@@ -111,7 +112,7 @@ while (rules.next()) {
     if (keepId === null) {
         keepId = rules.getUniqueValue();
     } else {
-        rules.delete();
+        rules.deleteRecord();
         deleted++;
     }
 }
@@ -186,7 +187,8 @@ for (var i = 0; i < reports.length; i++) {
     report.addQuery('title', def.title);
     report.setLimit(1);
     report.query();
-    if (!report.next()) {
+    var reportIsNew = !report.next();
+    if (reportIsNew) {
         report.newRecord();
     }
     setIfValid(report, 'title', def.title);
@@ -201,7 +203,8 @@ for (var i = 0; i < reports.length; i++) {
     setIfValid(report, 'user', 'GLOBAL');
     setIfValid(report, 'created_by_user', gs.getUserID());
     setIfValid(report, 'is_published', true);
-    gs.info('Report ' + def.title + ' -> ' + report.insert());
+    var reportId = reportIsNew ? report.insert() : report.update();
+    gs.info('Report ' + def.title + ' -> ' + reportId);
 }
 
 // 5. Verification counts.
