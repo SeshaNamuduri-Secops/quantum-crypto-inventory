@@ -104,6 +104,17 @@ The Table API route is included for completeness. On this PDI, basic authenticat
 | Tasks after Business Rule test | 16 |
 | Transform errors | 0 |
 
+## Screenshots
+
+| View | Screenshot |
+|---|---|
+| CMDB certificate record | ![Certificate record](screenshots/cmdb_record.png) |
+| Import transform history | ![Transform history](screenshots/transform_history.png) |
+| Migration tasks | ![Migration tasks](screenshots/tasks.png) |
+| Business Rule | ![Business Rule](screenshots/business_rule.png) |
+| Classic reports | ![Reports](screenshots/reports.png) |
+| Dashboard | ![Dashboard](screenshots/dashboard.png) |
+
 ## Limitations
 
 - Public TLS endpoints only. No internal servers, code-level crypto, HSMs, or non-TLS uses of RSA/ECC.
