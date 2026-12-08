@@ -2,7 +2,11 @@
 
 A portfolio prototype that discovers TLS certificates, scores them for quantum risk, stores them in a ServiceNow CMDB table, and automatically creates prioritised migration tasks.
 
-> **Scope note:** This is a lab/portfolio project, not production commercial work. It is the **TLS slice of a larger cryptographic bill of materials (CBOM)**: it inventories public TLS certificates only, not a complete CBOM. It does not cover internal servers, code-level crypto, containers, cloud services, HSMs, or non-TLS uses of RSA/ECC.
+## What this is / What this is not
+
+**What this is:** the TLS discovery slice of a cryptographic inventory. It finds public TLS certificates, scores them, writes them to a ServiceNow CMDB table, and drives migration tasks. It also includes clearly labelled synthetic records that demonstrate a post-quantum "safe" outcome and a second, internal certificate source.
+
+**What this is not:** a complete cryptographic bill of materials (CBOM), production commercial work, or a replacement for ServiceNow Certificate Inventory and Management. A full CBOM would also cover software libraries (OpenSSL, BouncyCastle), code-level crypto, containers, cloud services, HSMs, internal servers, and non-TLS uses of RSA/ECC.
 
 ## Problem statement
 
@@ -40,35 +44,40 @@ flowchart LR
 
 The Python scanner and the ServiceNow record must agree on the same fields.
 
-| Field | Rule |
-|---|---|
-| `quantum_status = safe` | Certificate signature algorithm is a PQC algorithm (ML-DSA / SLH-DSA OID family). Base score 0. |
-| `quantum_status = quantum-vulnerable` | RSA, ECDSA, Ed25519 or Ed448. Base score 50. |
-| `quantum_status = unknown` | Unrecognised algorithm or scan error. Base score 30. |
-| Expired | +30 |
-| ≤ 90 days to expiry | +25 |
-| ≤ 180 days to expiry | +15 |
-| ≤ 365 days to expiry | +5 |
-| RSA key size < 3072 bits | +10 |
-| Final score | Capped at 100 |
-| Priority | `high` ≥ 75, `medium` ≥ 50, else `low` |
+| Input | Rule | Why |
+|---|---|---|
+| `quantum_status = safe` | PQC signature (ML-DSA / SLH-DSA OID family). Base 0. | Only a post-quantum signature removes the Shor's-algorithm risk. |
+| `quantum_status = quantum-vulnerable` | RSA, ECDSA, Ed25519 or Ed448. Base 50. | All are deprecated under NIST IR 8547 after 2030, at every key size. |
+| `quantum_status = unknown` | Unrecognised algorithm or scan error. Base 30. | Needs review, but shouldn't outrank a known vulnerable cert. |
+| Expired | +30 | Already non-compliant and urgent. |
+| ≤ 90 days to expiry | +25 | Renewal is the natural migration window. |
+| ≤ 180 days to expiry | +15 | Time to plan a change. |
+| ≤ 365 days to expiry | +5 | Visible but not immediate. |
+| RSA < 3072 bits | +10 | Weakest classical strength in scope. Key size does **not** change quantum status. |
+| Internet-facing | +5 | Higher exposure. |
+| Criticality high / medium | +10 / +5 | Illustrative CMDB context. |
+| Final score | Capped at 100 | Keeps the field as a simple 0–100 integer. |
+| Priority | `high` ≥ 75, `medium` ≥ 50, else `low` | Only high-priority rows create tasks, so the queue stays usable. |
 
 The Business Rule creates a task only when priority is `high`. Task priority is `1 - Critical` when days-to-expiry ≤ 90, otherwise `2 - High`. Duplicate protection searches active tasks whose short description contains the record key.
 
-This scoring is illustrative. A production model would also factor in CI criticality from the CMDB, internet exposure, data sensitivity, and whether the certificate is used for authentication or encryption.
+This scoring is illustrative. A production model would also factor in data sensitivity, whether the certificate is used for authentication or encryption, and live CI criticality from the CMDB instead of the hard-coded demo overrides.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `cert_scanner.py` | Scans hosts and emits JSON. |
+| `cert_scanner.py` | Scans hosts and emits JSON with risk context fields. |
 | `domains.txt` | Target list, one host or `host:port` per line. |
-| `sample_output.json` | Saved results from a 17-host demo run. |
-| `export_csv.py` | Converts scanner JSON to the ServiceNow import CSV. |
-| `quantum_certificates.csv` | Import-ready CSV with 17 rows. |
+| `sample_output.json` | Saved results from the 17-host real scan. |
+| `generate_demo_records.py` | Generates clearly labelled synthetic PQC and internal records. |
+| `demo_extra_records.json` | Five synthetic demo records: two safe, three simulated internal. |
+| `export_csv.py` | Converts scanner JSON to CSV. `--include-demo` appends the synthetic records. |
+| `quantum_certificates.csv` | Import-ready CSV with 22 rows and 22 columns. |
 | `import_to_servicenow.py` | Optional Table API upsert client. Uses `SN_INSTANCE`, `SN_USER`, `SN_PASSWORD`. |
+| `servicenow/` | Table columns, Business Rule script and report-creation script. |
 | `requirements.txt` | Python dependencies. |
-| `screenshots/` | Add PNGs of the table, tasks, reports, and dashboard. |
+| `screenshots/` | Demo screenshots. These show the initial 17-host scan, before the synthetic records were added. |
 
 ## How to run locally
 
@@ -78,18 +87,21 @@ source .venv/bin/activate
 pip install -r requirements.txt
 
 python3 cert_scanner.py --file domains.txt --output results.json --timeout 15 --retries 1
-python3 export_csv.py results.json quantum_certificates.csv
+python3 generate_demo_records.py
+python3 export_csv.py results.json quantum_certificates.csv --include-demo
 ```
+
+Without `--include-demo`, the CSV contains only the 17 real scan results. With it, five clearly labelled synthetic records are appended: two post-quantum "safe" certificates and three simulated internal certificates. The synthetic records have `u_source` values `demo_synthetic_pqc` and `simulated_internal`.
 
 ## How to load into ServiceNow
 
-1. Create a scoped application and the `u_quantum_certificate` table with the 18 fields listed in the code.
+1. Create a scoped application and the `u_quantum_certificate` table. `servicenow/README.md` lists all 22 fields, including the four context fields: `u_source`, `u_exposure`, `u_criticality`, and `u_owner`.
 2. Mark `u_record_key` as **Unique** and use it as the coalesce field.
-3. Open **Load Data**, upload `quantum_certificates.csv`, with header row 1.
+3. Open **Load Data**, upload `quantum_certificates.csv`, with header row 1. Because the CSV now has new columns, create a new import set, for example `Quantum Cert Load v2`.
 4. Create a Transform Map targeting `u_quantum_certificate`; auto-map matching fields and coalesce on `u_record_key`.
-5. Run the transform. Re-running updates existing rows instead of creating duplicates.
-6. Create the Business Rule that generates migration tasks.
-7. Create reports and add data visualisations to the dashboard.
+5. Run the transform. On a fresh PDI this inserts 22 rows. Re-running updates existing rows instead of creating duplicates; the transform history shows 0 inserts and 22 updates.
+6. Create the Business Rule from `servicenow/business_rule.js`. It assigns tasks to the group named in `u_owner` when that group exists.
+7. Create the four reports from `servicenow/create_reports.js` and add data visualisations to the dashboard.
 
 The Table API route is included for completeness. On this PDI, basic authentication was rejected, so the CSV/Import Set path was used for the working demo. A production build would use OAuth and a dedicated integration user with least-privilege roles.
 
@@ -97,14 +109,18 @@ The Table API route is included for completeness. On this PDI, basic authenticat
 
 | Metric | Value |
 |---|---|
-| Hosts scanned | 17 |
+| Real hosts scanned | 17 |
 | Scan time | Approximately 100 seconds at 15-second timeout |
-| Records in CMDB table | 17 |
-| Quantum-vulnerable | 17 (100%) |
-| Safe | 0 |
+| Synthetic demo records | 5 (2 safe PQC, 3 simulated internal) |
+| CSV rows | 22 |
+| Quantum-vulnerable | 20 |
+| Safe | 2 |
+| High priority | 18 |
 | Tasks created by background script | 15 |
 | Tasks after Business Rule test | 16 |
 | Transform errors | 0 |
+
+**Re-import proof:** run the transform a second time. The history shows 0 inserts and 22 updates, and the task count stays the same because duplicate protection matches on `u_record_key`.
 
 ## Screenshots
 
@@ -119,10 +135,11 @@ The Table API route is included for completeness. On this PDI, basic authenticat
 
 ## Limitations
 
-- Public TLS endpoints only. No internal servers, code-level crypto, HSMs, or non-TLS uses of RSA/ECC.
+- Real discovery covers public TLS endpoints only. Internal certificates are **simulated**, clearly labelled, and included to show the multi-source shape of the problem.
+- No code-level crypto, software libraries, containers, cloud services, HSMs, or non-TLS uses of RSA/ECC.
 - A certificate does not reveal the negotiated key exchange. Hybrid/PQC key-exchange support is not inventoried here.
-- Status is based on the certificate's own key/signature algorithm. Most public sites are still RSA or ECDSA, so a near-100% vulnerable result is expected.
-- Scoring is deliberately simple. Real prioritisation would also use data sensitivity, CMDB CI criticality, and internet exposure.
+- Status is based on the certificate's own key/signature algorithm. Most public sites are still RSA or ECDSA, so a near-100% vulnerable result is expected without the synthetic safe records.
+- Scoring and ownership are deliberately simple. `u_exposure`, `u_criticality` and `u_owner` are demo metadata, not live CMDB lookups.
 - ServiceNow's paid Certificate Inventory and Management plugin (`sn_disco_certmgmt`) is not used, because it is not reliably available on a free PDI. This project complements that capability rather than replacing it.
 
 ## Possible next layer

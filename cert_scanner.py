@@ -28,6 +28,34 @@ DEFAULT_RETRIES = 2
 PQC_OID_PREFIX = "2.16.840.1.101.3.4.3."
 PQC_MIN_SUFFIX = 17  # ML-DSA (17+) and SLH-DSA (20+) signature OIDs
 
+# Demo metadata. All scanned targets are public TLS endpoints, so exposure is
+# internet-facing by default. Criticality is hard-coded for a few known hosts
+# to show how CMDB context would enrich the score in production.
+EXPOSURE_OVERRIDES = {}
+CRITICALITY_OVERRIDES = {
+    "australia.gov.au": "high",
+    "commbank.com.au": "high",
+    "abc.net.au": "high",
+    "wikipedia.org": "low",
+}
+OWNER_OVERRIDES = {
+    "australia.gov.au": "Service Desk",
+    "commbank.com.au": "Service Desk",
+    "abc.net.au": "Service Desk",
+}
+
+
+def exposure_for(host):
+    return EXPOSURE_OVERRIDES.get(host, "internet-facing")
+
+
+def criticality_for(host):
+    return CRITICALITY_OVERRIDES.get(host, "medium")
+
+
+def owner_for(host):
+    return OWNER_OVERRIDES.get(host, "unassigned")
+
 
 def parse_target(target):
     if target.startswith("["):
@@ -76,7 +104,7 @@ def classify(cert, algorithm):
     return "unknown", 30
 
 
-def score_risk(base, key_size, algorithm, days_to_expiry):
+def score_risk(base, key_size, algorithm, days_to_expiry, exposure, criticality):
     score = base
     if days_to_expiry < 0:
         score += 30
@@ -88,6 +116,12 @@ def score_risk(base, key_size, algorithm, days_to_expiry):
         score += 5
     if algorithm == "RSA" and key_size is not None and key_size < 3072:
         score += 10
+    if exposure == "internet-facing":
+        score += 5
+    if criticality == "high":
+        score += 10
+    elif criticality == "medium":
+        score += 5
     return min(score, 100)
 
 
@@ -120,12 +154,18 @@ def build_record(host, port, cert_der):
         algorithm, key_size = "unparsed", None
 
     status, base = classify(cert, algorithm)
-    score = score_risk(base, key_size, algorithm, days_to_expiry)
+    exposure = exposure_for(host)
+    criticality = criticality_for(host)
+    score = score_risk(base, key_size, algorithm, days_to_expiry, exposure, criticality)
 
     return {
         "record_key": f"{host}:{port}",
+        "source": "tls_scan",
         "hostname": host,
         "port": port,
+        "exposure": exposure,
+        "criticality": criticality,
+        "owner": owner_for(host),
         "subject": cert.subject.rfc4514_string(),
         "issuer": cert.issuer.rfc4514_string(),
         "algorithm": algorithm,
@@ -148,8 +188,12 @@ def error_record(host, port, message):
     now = datetime.now(timezone.utc).isoformat()
     return {
         "record_key": f"{host}:{port}",
+        "source": "tls_scan",
         "hostname": host,
         "port": port,
+        "exposure": "internet-facing",
+        "criticality": "low",
+        "owner": "unassigned",
         "subject": "",
         "issuer": "",
         "algorithm": "",

@@ -31,6 +31,10 @@ SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
 FIELD_MAP = {
     "record_key": "u_record_key",
+    "source": "u_source",
+    "exposure": "u_exposure",
+    "criticality": "u_criticality",
+    "owner": "u_owner",
     "hostname": "u_hostname",
     "port": "u_port",
     "subject": "u_subject",
