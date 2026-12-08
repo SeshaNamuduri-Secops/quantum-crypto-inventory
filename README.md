@@ -2,7 +2,7 @@
 
 A portfolio prototype that discovers TLS certificates, scores them for quantum risk, stores them in a ServiceNow CMDB table, and automatically creates prioritised migration tasks.
 
-> **Scope note:** This is a lab/portfolio project, not production commercial work. It inventories TLS certificates only. It is not a complete cryptographic bill of materials (CBOM).
+> **Scope note:** This is a lab/portfolio project, not production commercial work. It is the **TLS slice of a larger cryptographic bill of materials (CBOM)**: it inventories public TLS certificates only, not a complete CBOM. It does not cover internal servers, code-level crypto, containers, cloud services, HSMs, or non-TLS uses of RSA/ECC.
 
 ## Problem statement
 
@@ -54,6 +54,8 @@ The Python scanner and the ServiceNow record must agree on the same fields.
 | Priority | `high` ≥ 75, `medium` ≥ 50, else `low` |
 
 The Business Rule creates a task only when priority is `high`. Task priority is `1 - Critical` when days-to-expiry ≤ 90, otherwise `2 - High`. Duplicate protection searches active tasks whose short description contains the record key.
+
+This scoring is illustrative. A production model would also factor in CI criticality from the CMDB, internet exposure, data sensitivity, and whether the certificate is used for authentication or encryption.
 
 ## Files
 
@@ -122,6 +124,10 @@ The Table API route is included for completeness. On this PDI, basic authenticat
 - Status is based on the certificate's own key/signature algorithm. Most public sites are still RSA or ECDSA, so a near-100% vulnerable result is expected.
 - Scoring is deliberately simple. Real prioritisation would also use data sensitivity, CMDB CI criticality, and internet exposure.
 - ServiceNow's paid Certificate Inventory and Management plugin (`sn_disco_certmgmt`) is not used, because it is not reliably available on a free PDI. This project complements that capability rather than replacing it.
+
+## Possible next layer
+
+Quantum migration is not only about certificates. The same discovery pattern could be extended to an SBOM/dependency layer: detecting crypto libraries such as OpenSSL and BouncyCastle in deployed software, mapping them to applications in the CMDB, and adding them to the same risk-and-task pipeline.
 
 ## References
 
