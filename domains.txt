@@ -1,0 +1,24 @@
+# One host or host:port per line. Lines starting with # are ignored.
+
+# Major public sites
+google.com
+github.com
+cloudflare.com
+microsoft.com
+apple.com
+amazon.com
+wikipedia.org
+bbc.co.uk
+commbank.com.au
+abc.net.au
+
+# Australian government
+australia.gov.au
+
+# Test hosts with different certificate types (badssl.com)
+rsa2048.badssl.com
+rsa4096.badssl.com
+ecc256.badssl.com
+ecc384.badssl.com
+self-signed.badssl.com
+expired.badssl.com
