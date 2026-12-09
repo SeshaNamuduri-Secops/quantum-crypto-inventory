@@ -75,7 +75,7 @@ This scoring is illustrative. A production model would also factor in data sensi
 | `export_csv.py` | Converts scanner JSON to CSV. `--include-demo` appends the synthetic records. |
 | `quantum_certificates.csv` | Import-ready CSV with 22 rows and 22 columns. |
 | `import_to_servicenow.py` | Optional Table API upsert client. Uses `SN_INSTANCE`, `SN_USER`, `SN_PASSWORD`. |
-| `servicenow/` | Table columns, Business Rule script and report-creation script. |
+| `servicenow/` | Table columns, Business Rule, one-shot setup, report creation and import repair scripts. |
 | `requirements.txt` | Python dependencies. |
 | `screenshots/` | Demo screenshots. These show the initial 17-host scan, before the synthetic records were added. |
 
@@ -113,11 +113,13 @@ The Table API route is included for completeness. On this PDI, basic authenticat
 | Scan time | Approximately 100 seconds at 15-second timeout |
 | Synthetic demo records | 5 (2 safe PQC, 3 simulated internal) |
 | CSV rows | 22 |
+| Final CMDB rows | 22 |
 | Quantum-vulnerable | 20 |
 | Safe | 2 |
 | High priority | 18 |
 | Tasks created by background script | 15 |
 | Tasks after Business Rule test | 16 |
+| Final migration tasks | 18 |
 | Transform errors | 0 |
 
 **Re-import proof:** run the transform a second time. The history shows 0 inserts and 22 updates, and the task count stays the same because duplicate protection matches on `u_record_key`.
