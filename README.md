@@ -128,8 +128,10 @@ The Table API route is included for completeness. On this PDI, basic authenticat
 
 | View | Screenshot |
 |---|---|
+| CMDB list — final 22 records | ![CMDB list final](screenshots/cmdb_table_final.png) |
 | CMDB certificate record | ![Certificate record](screenshots/cmdb_record.png) |
 | Import transform history | ![Transform history](screenshots/transform_history.png) |
+| Migration tasks — final 18 tasks | ![Migration tasks final](screenshots/tasks_final.png) |
 | Migration tasks | ![Migration tasks](screenshots/tasks.png) |
 | Business Rule | ![Business Rule](screenshots/business_rule.png) |
 | Classic reports | ![Reports](screenshots/reports.png) |
