@@ -101,7 +101,7 @@ Without `--include-demo`, the CSV contains only the 17 real scan results. With i
 4. Create a Transform Map targeting `u_quantum_certificate`; auto-map matching fields and coalesce on `u_record_key`.
 5. Run the transform. On a fresh PDI this inserts 22 rows. Re-running updates existing rows instead of creating duplicates; the transform history shows 0 inserts and 22 updates.
 6. Create the Business Rule from `servicenow/business_rule.js`. It assigns tasks to the group named in `u_owner` when that group exists.
-7. Create the four reports from `servicenow/create_reports.js` and add data visualisations to the dashboard.
+7. Create the four reports from `servicenow/create_reports.js`. On a Platform Analytics dashboard, add the equivalent content as **Data visualization** elements: status, expiring list, tasks, and algorithm breakdown. Classic reports cannot be placed directly on a Platform Analytics dashboard.
 
 The Table API route is included for completeness. On this PDI, basic authentication was rejected, so the CSV/Import Set path was used for the working demo. A production build would use OAuth and a dedicated integration user with least-privilege roles.
 
